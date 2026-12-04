@@ -155,7 +155,12 @@ def backup(final=False, data_dir=common.DATA_DIR):
 def latest_complete():
     p = common.rclone(["lsf", "--dirs-only", ARCHIVE + "/generations"], check=False)
     if p.returncode != 0:
-        return None
+        err = (p.stderr or b"").decode(errors="replace")
+        if "directory not found" in err.lower():
+            return None  # no archive yet: a genuinely fresh studio
+        # Incident 2026-12-04: an expired Drive token was read as "no backups" and the studio started empty.
+        # Any other failure must stop the bootstrap instead of hiding the owner's library.
+        raise RuntimeError("cannot list Drive backups (rclone rc=%d): %s" % (p.returncode, err.strip()[-200:]))
     for gen in sorted((g.strip("/") for g in p.stdout.decode().split() if g.strip()), reverse=True):
         q = common.rclone(["cat", "%s/generations/%s/COMPLETE" % (ARCHIVE, gen)], check=False)
         if q.returncode == 0 and q.stdout.strip():
