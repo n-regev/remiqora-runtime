@@ -1,9 +1,34 @@
 {
- "_comment": "Weights are NOT in the image. Installed at session start by pod/weights.py via the upstream installers. bytes/sha256 are filled from /workspace/.rmq/models.observed.json after the first POC run (R3); until then they are 'unmeasured'. Licenses per upstream README.md:405-416 at remiqora 7061167.",
+ "_comment": "Weights are NOT in the image. Installed at session start: the running app downloads them in the background (pod/weights.py request_parts), so the studio opens without waiting. bytes/sha256 are filled from /workspace/.rmq/models.observed.json after the first POC run (R3); until then they are 'unmeasured'. Licenses per upstream README.md:405-416 at remiqora 7061167.",
  "remiqora_commit": "7061167ba5f119d0720ca11a632fca74d17d1b67",
  "audiocpp_ref": "39f9013",
  "acestep_ref": "ca1e85f",
  "models": [
+  {
+   "id": "yue2-common",
+   "installer": "remiqora-part",
+   "package": "yue2-common",
+   "source": "hf:audio-cpp (yue2_vae_f16, sheetsage2_orig, muscriptor_small_f32) via Remiqora POST /api/engines/parts/yue2-common/download",
+   "upstream_size_gb": 3.39,
+   "license": "CC BY-NC 4.0",
+   "enabled": true,
+   "note": "YuE2 VAE + SheetSage2 + MuScriptor; downloaded by the running app with progress on the Models page",
+   "bytes": "unmeasured",
+   "sha256": "unmeasured"
+  },
+  {
+   "id": "yue2-q8_0",
+   "installer": "remiqora-part",
+   "package": "yue2-q8_0",
+   "source": "hf:audio-cpp/Yue2-3B-GGUF yue2_main_q8_0 via Remiqora POST /api/engines/parts/yue2-q8_0/download",
+   "upstream_size_gb": 4.26,
+   "license": "CC BY-NC 4.0",
+   "vram_gb": 9,
+   "enabled": true,
+   "note": "YuE2 main model (q8 selected, spec §5)",
+   "bytes": "unmeasured",
+   "sha256": "unmeasured"
+  },
   {
    "id": "yue2-main-q8_0",
    "installer": "audiocpp",
@@ -12,9 +37,10 @@
    "upstream_size_gb": 4.26,
    "license": "CC BY-NC 4.0",
    "vram_gb": 9,
-   "enabled": true,
+   "enabled": false,
    "bytes": "unmeasured",
-   "sha256": "unmeasured"
+   "sha256": "unmeasured",
+   "note": "replaced 2026-12-04 by the app-side yue2-common / yue2-q8_0 parts (a slow download no longer blocks the studio)"
   },
   {
    "id": "yue2-vae-f16",
@@ -22,9 +48,10 @@
    "package": "yue2_vae_f16",
    "source": "hf:audio-cpp/Yue2-3B-GGUF",
    "license": "CC BY-NC 4.0",
-   "enabled": true,
+   "enabled": false,
    "bytes": "unmeasured",
-   "sha256": "unmeasured"
+   "sha256": "unmeasured",
+   "note": "replaced 2026-12-04 by the app-side yue2-common / yue2-q8_0 parts (a slow download no longer blocks the studio)"
   },
   {
    "id": "sheetsage2-orig",
@@ -32,9 +59,10 @@
    "package": "sheetsage2_orig",
    "source": "hf:audio-cpp/SheetSage2-GGUF",
    "license": "CC BY-NC 4.0",
-   "enabled": true,
+   "enabled": false,
    "bytes": "unmeasured",
-   "sha256": "unmeasured"
+   "sha256": "unmeasured",
+   "note": "replaced 2026-12-04 by the app-side yue2-common / yue2-q8_0 parts (a slow download no longer blocks the studio)"
   },
   {
    "id": "muscriptor-small-f32",
@@ -42,9 +70,10 @@
    "package": "muscriptor_small_f32",
    "source": "hf:audio-cpp/audio.cpp-gguf",
    "license": "CC BY-NC 4.0",
-   "enabled": true,
+   "enabled": false,
    "bytes": "unmeasured",
-   "sha256": "unmeasured"
+   "sha256": "unmeasured",
+   "note": "replaced 2026-12-04 by the app-side yue2-common / yue2-q8_0 parts (a slow download no longer blocks the studio)"
   },
   {
    "id": "acestep-v15-turbo",

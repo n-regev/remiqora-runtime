@@ -6,6 +6,7 @@ Uses the upstream tools so file layout matches what Remiqora expects:
   * audio.cpp:  python3 tools/model_manager_v2.py install <pkg>        (YuE2 q8 + VAE, SheetSage2, MuScriptor)
   * ACE-Step:   uv run --with hf_xet acestep-download --model <name>    (Turbo; Base in Phase 2)
   * remiqora-part: requested from the running app (request_parts) — Remiqora downloads it in the background
+    (YuE2 + SheetSage2 + MuScriptor since 2026-12-04, so a slow download never keeps the studio closed)
     (ACE-Step Base for the editor's "Add a part")
 After download, sizes and sha256 are recorded to /workspace/.rmq/models.observed.json for models.lock.json.
 """
@@ -73,7 +74,7 @@ APP_DOWNLOADS = {
 }
 
 
-def request_parts(lock_path, base_url, hf_token=True, sleep=time.sleep, busy_wait_s=30, max_busy_tries=60):
+def request_parts(lock_path, base_url, hf_token=True, sleep=time.sleep, busy_wait_s=30, max_busy_tries=240):
     """Ask the running Remiqora to download optional weights (non-fatal, run in a background thread).
     Remiqora downloads one model at a time per family and answers 409 "... one at a time" while busy: wait and retry.
     Without a Hugging Face token, gated checkpoints are replaced by their open "fallback_without_token" variant."""
