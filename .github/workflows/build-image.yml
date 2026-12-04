@@ -31,6 +31,21 @@ jobs:
         run: |
           docker build -f docker/Dockerfile --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" -t remiqora-runtime:ci . 2>&1 | tee build.log | tail -n 200
           docker image inspect remiqora-runtime:ci --format '{{.Id}} {{.Size}}' | tee image-id.txt
+      - name: Runtime checks (slim image)
+        run: |
+          # fail here, not in a paid session: libraries audiocpp_server needs, torch in every environment, tools
+          docker run --rm --entrypoint bash remiqora-runtime:ci -c '
+            set -e
+            B=/opt/remiqora/external/audio.cpp/build/linux-cuda-release/bin/audiocpp_server
+            miss=$(ldd "$B" | grep "not found" | grep -vE "libcuda\.so|libnvidia" || true)
+            [ -z "$miss" ] || { echo "audiocpp_server is missing libraries:"; echo "$miss"; exit 1; }
+            for v in ACE-Step-1.5 Demucs sa3-server prompt-assistant; do
+              /opt/remiqora/external/$v/.venv/bin/python -c "import sys, torch; print(sys.argv[1], \"torch\", torch.__version__)" $v
+            done
+            /opt/remiqora/backend/.venv/bin/python -c "import fastapi, uvicorn; print(\"backend ok\")"
+            for t in ffmpeg rclone cloudflared tini sqlite3 uv gcc python3; do command -v $t >/dev/null || { echo "missing $t"; exit 1; }; done
+            du -sch /opt/remiqora/external/* | tail -1'
+          docker history --format "{{.Size}}\t{{.CreatedBy}}" remiqora-runtime:ci | cut -c1-140 | head -20
       - name: Review artifacts (R9)
         run: |
           mkdir -p review

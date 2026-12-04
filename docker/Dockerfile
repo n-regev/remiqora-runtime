@@ -3,9 +3,11 @@
 # (weights skipped), Demucs env, our pod runtime (guard/agent/backup/ingest), ffmpeg, rclone, cloudflared, tini.
 # Contains NO weights, music, secrets, hostnames or account IDs — all injected at runtime.
 #
-# Single stage (CUDA devel) for the POC: the upstream backend config expects nvcc/CUDA dirs at runtime.
-# Slimming to a runtime base is a Phase 3 optimisation once measured (R3).
-FROM nvidia/cuda:12.8.1-devel-ubuntu24.04@sha256:520292dbb4f755fd360766059e62956e9379485d9e073bbd2f6e3c20c270ed66
+# Two stages (2026-12-04; owner requirement: studio usable within 15 min of Start, so the pull must be short):
+#   build   - CUDA devel: the upstream setup (nvcc builds audio.cpp), the backend venv and the frontend build.
+#   runtime - CUDA runtime base (3 GB smaller compressed; nvcc is only needed to build). The large Python
+#             environments go in separate layers, which download in parallel instead of as one 11 GB layer.
+FROM nvidia/cuda:12.8.1-devel-ubuntu24.04@sha256:520292dbb4f755fd360766059e62956e9379485d9e073bbd2f6e3c20c270ed66 AS build
 
 ARG REMIQORA_REPO=https://github.com/inikolax/remiqora.git
 ARG REMIQORA_REF=7061167ba5f119d0720ca11a632fca74d17d1b67
@@ -63,13 +65,46 @@ RUN set -eux; \
     bash ./setup_linux.sh </dev/null || { tail -n 80 backend/logs/setup/*.log 2>/dev/null; exit 1; }; \
     test -x external/audio.cpp/build/linux-cuda-release/bin/audiocpp_server; \
     rm -rf /tmp/uv-cache /root/.cache/pip; \
-    find external -name '*.o' -delete
+    find external -name '*.o' -delete; \
+    # static libraries are only link inputs: audiocpp_server is already linked
+    find external/audio.cpp/build -name '*.a' -delete; \
+    mkdir -p /opt/uv-python
 
 # Backend venv + production frontend build ONCE (prod_run_linux.sh would rebuild on every start)
 RUN set -eux; \
     python3 -m venv backend/.venv && backend/.venv/bin/python3 -m pip install -q --upgrade pip \
     && backend/.venv/bin/pip install -q -r backend/requirements.txt && rm -rf /root/.cache/pip; \
     cd frontend && npm ci --no-audit --no-fund && npm run build && rm -rf node_modules /root/.npm
+
+# ---------------------------------------------------------------- runtime image
+FROM nvidia/cuda:12.8.1-runtime-ubuntu24.04@sha256:ebef3c171eeef0298e4eb2e4be843105edf3b8b0ac45e0b43acee358e8046867 AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+    UV_CACHE_DIR=/tmp/uv-cache UV_PYTHON_INSTALL_DIR=/opt/uv-python \
+    PATH=/usr/local/bin:/usr/local/cuda/bin:$PATH
+
+# Runtime packages only (no cmake/pkg-config). build-essential + python3-dev stay: Triton compiles small
+# launchers with gcc at runtime.
+RUN for i in 1 2 3; do apt-get update -o Acquire::Retries=5 && apt-get install -y -o Acquire::Retries=5 --no-install-recommends \
+      ca-certificates curl git unzip xz-utils jq sqlite3 tini \
+      python3 python3-venv python3-dev build-essential \
+      ffmpeg libsndfile1 util-linux \
+      && break || { echo "apt attempt $i failed; retrying"; sleep 20; }; done \
+    && command -v ffmpeg tini prlimit setpriv python3 gcc && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /usr/local/bin/uv /usr/local/bin/uvx /usr/local/bin/rclone /usr/local/bin/cloudflared /usr/local/bin/
+COPY --from=build /opt/uv-python /opt/uv-python
+# One layer per group of environments; cp -a / tar keep the hardlinks uv shares inside a group (torch, CUDA wheels).
+RUN --mount=type=bind,from=build,source=/opt/remiqora/external,target=/src \
+    mkdir -p /opt/remiqora/external && cp -a /src/ACE-Step-1.5 /src/Demucs /opt/remiqora/external/
+RUN --mount=type=bind,from=build,source=/opt/remiqora/external,target=/src \
+    cp -a /src/prompt-assistant /src/sa3-server /opt/remiqora/external/
+RUN --mount=type=bind,from=build,source=/opt/remiqora,target=/src \
+    cd /src && tar --exclude=./external/ACE-Step-1.5 --exclude=./external/Demucs \
+      --exclude=./external/prompt-assistant --exclude=./external/sa3-server -cf - . | tar -xf - -C /opt/remiqora \
+    && test -x /opt/remiqora/external/audio.cpp/build/linux-cuda-release/bin/audiocpp_server \
+    && test -x /opt/remiqora/backend/.venv/bin/python3 && test -d /opt/remiqora/frontend/dist
+WORKDIR /opt/remiqora
 
 # Our pod runtime
 COPY pod/ /opt/rmq/

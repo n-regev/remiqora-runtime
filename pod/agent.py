@@ -31,6 +31,7 @@ import weights  # noqa: E402
 from ingest import pipeline  # noqa: E402
 
 STATE = {"phase": "awaiting_bootstrap", "bootstrappedAt": None, "readyAt": None, "error": None, "timings": {}}
+STARTED_AT = common.now_iso()  # agent start ~ container start: n8n measures the image pull from it (startup requirement)
 JOBS = {}
 LOCK = threading.Lock()
 NONCE_SHA = os.environ.get("RMQ_SESSION_NONCE_SHA256", "")
@@ -143,7 +144,7 @@ def health():
         phase = STATE["phase"]
         if os.path.exists(os.path.join(common.RUN, "drain.json")) and phase == "ready":
             phase = "draining"
-        out = {"ok": phase != "error", "phase": phase, "error": STATE["error"], "timings": STATE["timings"],
+        out = {"ok": phase != "error", "phase": phase, "error": STATE["error"], "timings": STATE["timings"], "startedAt": STARTED_AT,
                "lastCompleteGen": b.get("lastCompleteGen"), "lastCompleteAt": b.get("lastCompleteAt"),
                "finalBackupVerified": bool(g.get("finalBackupVerified")), "guard": {k: g.get(k) for k in ("phase", "deadline", "hardDeadline", "attempts")},
                "ingestBusy": any(j["status"] == "running" for j in JOBS.values()),
