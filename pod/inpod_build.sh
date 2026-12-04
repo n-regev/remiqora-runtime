@@ -65,7 +65,7 @@ export RMQ_CUDA_ARCH="$ARCH" SKIP_WEIGHTS=1 SKIP_COVERS=1 STABLE_AUDIO_MODELS= P
 export PYTHON_BIN=python3 NVCC_BIN=/usr/local/cuda/bin/nvcc CUDA_TOOLKIT_PREFIX=/usr/local/cuda
 bash ./setup_linux.sh </dev/null || { tail -n 80 backend/logs/setup/*.log 2>/dev/null; exit 1; }
 test -x external/audio.cpp/build/linux-cuda-release/bin/audiocpp_server
-rm -rf external/sa3-server/.venv external/prompt-assistant/.venv /tmp/uv-cache
+rm -rf /tmp/uv-cache   # SA3 + prompt-assistant venvs kept (owner request 2026-12-04)
 
 step "6/7 backend venv + frontend build"
 python3 -m venv backend/.venv && backend/.venv/bin/python3 -m pip install -q --upgrade pip && backend/.venv/bin/pip install -q -r backend/requirements.txt

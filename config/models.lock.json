@@ -75,7 +75,43 @@
    "package": "yue2_main_q4_0",
    "license": "CC BY-NC 4.0",
    "enabled": false,
-   "note": "excluded: q8 selected (spec \u00a75)"
+   "note": "excluded: q8 selected (spec §5)"
+  },
+  {
+   "id": "assistant-qwen3.5-2b",
+   "installer": "remiqora-assistant",
+   "package": "Qwen/Qwen3.5-2B",
+   "source": "hf:Qwen/Qwen3.5-2B via Remiqora POST /api/assistant/models/Qwen/Qwen3.5-2B/download",
+   "upstream_size_gb": 4.55,
+   "license": "Apache-2.0",
+   "enabled": true,
+   "note": "prompt assistant (Into English / prompt help)",
+   "bytes": "unmeasured",
+   "sha256": "unmeasured"
+  },
+  {
+   "id": "sa3-medium",
+   "installer": "remiqora-sa3",
+   "package": "medium",
+   "source": "hf:stabilityai/stable-audio-3-medium via Remiqora POST /api/sa3-weights/medium/download (gated: licence + HF token)",
+   "upstream_size_gb": 10.44,
+   "license": "Stability AI licence (gated; see the model card)",
+   "enabled": true,
+   "note": "main Stable Audio 3 engine (GPU, Flash Attention)",
+   "bytes": "unmeasured",
+   "sha256": "unmeasured"
+  },
+  {
+   "id": "sa3-small-sfx",
+   "installer": "remiqora-sa3",
+   "package": "small-sfx",
+   "source": "hf:stabilityai/stable-audio-3-small-sfx via Remiqora POST /api/sa3-weights/small-sfx/download (gated: licence + HF token)",
+   "upstream_size_gb": 3.49,
+   "license": "Stability AI licence (gated; see the model card)",
+   "enabled": true,
+   "note": "editor Samples panel on the CPU (sfx_cpu)",
+   "bytes": "unmeasured",
+   "sha256": "unmeasured"
   }
  ]
 }

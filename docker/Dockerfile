@@ -49,8 +49,10 @@ RUN git clone --filter=blob:none ${REMIQORA_REPO} /opt/remiqora && cd /opt/remiq
     && git log -1 --format='%H %cI' > /opt/remiqora/.pinned-commit
 
 WORKDIR /opt/remiqora
-# Upstream setup, unmodified, with weights and the cover engine skipped. Stable Audio 3 and the prompt
-# assistant environments (not needed, plan §Weights) are removed in the same layer to keep the image lean.
+# Upstream setup, unmodified, with weights and the cover engine skipped. The Stable Audio 3 (incl. Samples on
+# the CPU) and prompt-assistant environments are kept (owner request 2026-12-04); their weights are fetched at
+# session start (pod/weights.py request_parts). The uv cache is removed in the same layer: the two venvs share
+# torch through uv's hardlinks, so it is stored once.
 RUN set -eux; \
     # minimal pinned patch (documented in docs/image-review.md): pass our CUDA arch list to audio.cpp's build script
     sed -i 's|--target audiocpp_server|--target audiocpp_server --cuda-arch "${RMQ_CUDA_ARCH}"|' setup_linux.sh; \
@@ -60,7 +62,7 @@ RUN set -eux; \
     export PYTHON_BIN=python3 NVCC_BIN=/usr/local/cuda/bin/nvcc CUDA_TOOLKIT_PREFIX=/usr/local/cuda; \
     bash ./setup_linux.sh </dev/null || { tail -n 80 backend/logs/setup/*.log 2>/dev/null; exit 1; }; \
     test -x external/audio.cpp/build/linux-cuda-release/bin/audiocpp_server; \
-    rm -rf external/sa3-server/.venv external/prompt-assistant/.venv /tmp/uv-cache /root/.cache/pip; \
+    rm -rf /tmp/uv-cache /root/.cache/pip; \
     find external -name '*.o' -delete
 
 # Backend venv + production frontend build ONCE (prod_run_linux.sh would rebuild on every start)

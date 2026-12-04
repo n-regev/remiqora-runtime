@@ -65,18 +65,39 @@ def ensure(lock_path):
     return observed
 
 
-def request_parts(lock_path, base_url):
-    """Ask the running Remiqora to download optional parts (non-fatal; the app downloads in the background)."""
+# Optional weights the running app downloads itself, by installer type -> its download endpoint.
+APP_DOWNLOADS = {
+    "remiqora-part": "/api/engines/parts/%s/download",          # ACE-Step Base ("Add a part")
+    "remiqora-sa3": "/api/sa3-weights/%s/download",             # Stable Audio 3 checkpoints (gated ones need the HF token)
+    "remiqora-assistant": "/api/assistant/models/%s/download",  # prompt assistant model ("Owner/Name")
+}
+
+
+def request_parts(lock_path, base_url, sleep=time.sleep, busy_wait_s=30, max_busy_tries=60):
+    """Ask the running Remiqora to download optional weights (non-fatal, run in a background thread).
+    Remiqora downloads one model at a time per family and answers 409 "... one at a time" while busy: wait and retry."""
+    import urllib.error
     import urllib.request
     for m in json.load(open(lock_path))["models"]:
-        if m.get("installer") != "remiqora-part" or not m.get("enabled", True):
+        path = APP_DOWNLOADS.get(m.get("installer"))
+        if not path or not m.get("enabled", True):
             continue
-        try:
-            req = urllib.request.Request("%s/api/engines/parts/%s/download" % (base_url, m["package"]), data=b"", method="POST")
-            with urllib.request.urlopen(req, timeout=60) as r:
-                common.log("weights", "part download requested", model=m["id"], status=r.status)
-        except Exception as e:
-            common.log("weights", "part download request failed (install it from the editor)", model=m["id"], err=str(e)[:200])
+        for _ in range(max_busy_tries):
+            try:
+                req = urllib.request.Request(base_url + path % m["package"], data=b"", method="POST")
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    common.log("weights", "download requested", model=m["id"], status=r.status)
+                break
+            except urllib.error.HTTPError as e:
+                detail = e.read()[:300].decode(errors="replace")
+                if e.code == 409 and "one at a time" in detail:
+                    sleep(busy_wait_s)
+                    continue
+                common.log("weights", "download request refused (install it from the Models page)", model=m["id"], status=e.code, err=detail[:200])
+                break
+            except Exception as e:
+                common.log("weights", "download request failed (install it from the Models page)", model=m["id"], err=str(e)[:200])
+                break
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -50,7 +51,25 @@ def remiqora_env():
     for k in ("RUNPOD_API_KEY", "TUNNEL_TOKEN"):
         env.pop(k, None)  # the app and its engines never see provider/tunnel credentials
     env.update({"REMIQORA_HOST": "127.0.0.1", "REMIQORA_PORT": os.environ.get("REMIQORA_PORT", "9000")})
+    if os.path.exists(HF_TOKEN_FILE):
+        env["HF_TOKEN_PATH"] = HF_TOKEN_FILE  # gated Stable Audio 3 weights; the token stays in tmpfs, never in env or disk
     return env
+
+
+HF_TOKEN_FILE = os.path.join(common.SECRETS, "hf-token")
+
+
+def write_hf_token(tok):
+    """Hugging Face read token from the bootstrap headers (n8n credential). Optional; rejects anything malformed."""
+    tok = (tok or "").strip()
+    if not tok:
+        return False
+    if not re.fullmatch(r"hf_[A-Za-z0-9]{20,200}", tok):
+        raise ValueError("malformed HF token")
+    fd = os.open(HF_TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(tok)
+    return True
 
 
 def start_remiqora():
@@ -84,7 +103,7 @@ def bootstrap_worker():
         weights.ensure(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.lock.json"))
         set_phase("starting_app")
         start_remiqora()
-        weights.request_parts(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.lock.json"), common.REMIQORA_URL)
+        threading.Thread(target=weights.request_parts, args=(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.lock.json"), common.REMIQORA_URL), daemon=True).start()
         set_phase("ready", readyAt=common.now_iso())
         threading.Thread(target=periodic_backups, daemon=True).start()
     except Exception as e:
@@ -199,6 +218,10 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     STATE["bootstrappedAt"] = None
                 return self._send(400, {"error": "invalid rclone token"})
+            try:
+                write_hf_token(self.headers.get("X-Rmq-Hf-Token", ""))
+            except ValueError:
+                common.log("agent", "HF token ignored (malformed); gated Stable Audio 3 weights will not download")
             threading.Thread(target=bootstrap_worker, daemon=True).start()
             return self._send(202, {"accepted": True})
         if not self._nonce_ok():
