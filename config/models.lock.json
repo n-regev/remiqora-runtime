@@ -99,7 +99,8 @@
    "enabled": true,
    "note": "main Stable Audio 3 engine (GPU, Flash Attention)",
    "bytes": "unmeasured",
-   "sha256": "unmeasured"
+   "sha256": "unmeasured",
+   "fallback_without_token": "medium-base"
   },
   {
    "id": "sa3-small-sfx",
@@ -111,7 +112,8 @@
    "enabled": true,
    "note": "editor Samples panel on the CPU (sfx_cpu)",
    "bytes": "unmeasured",
-   "sha256": "unmeasured"
+   "sha256": "unmeasured",
+   "fallback_without_token": "small-sfx-base"
   }
  ]
 }

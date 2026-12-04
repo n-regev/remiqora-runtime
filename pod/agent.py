@@ -53,6 +53,8 @@ def remiqora_env():
     env.update({"REMIQORA_HOST": "127.0.0.1", "REMIQORA_PORT": os.environ.get("REMIQORA_PORT", "9000")})
     if os.path.exists(HF_TOKEN_FILE):
         env["HF_TOKEN_PATH"] = HF_TOKEN_FILE  # gated Stable Audio 3 weights; the token stays in tmpfs, never in env or disk
+    else:
+        env["STABLE_AUDIO_PRELOAD"] = "medium-base"  # no token: the open checkpoint is what request_parts downloads
     return env
 
 
@@ -103,7 +105,7 @@ def bootstrap_worker():
         weights.ensure(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.lock.json"))
         set_phase("starting_app")
         start_remiqora()
-        threading.Thread(target=weights.request_parts, args=(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.lock.json"), common.REMIQORA_URL), daemon=True).start()
+        threading.Thread(target=weights.request_parts, args=(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.lock.json"), common.REMIQORA_URL, os.path.exists(HF_TOKEN_FILE)), daemon=True).start()
         set_phase("ready", readyAt=common.now_iso())
         threading.Thread(target=periodic_backups, daemon=True).start()
     except Exception as e:

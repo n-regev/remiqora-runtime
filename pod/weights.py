@@ -73,20 +73,22 @@ APP_DOWNLOADS = {
 }
 
 
-def request_parts(lock_path, base_url, sleep=time.sleep, busy_wait_s=30, max_busy_tries=60):
+def request_parts(lock_path, base_url, hf_token=True, sleep=time.sleep, busy_wait_s=30, max_busy_tries=60):
     """Ask the running Remiqora to download optional weights (non-fatal, run in a background thread).
-    Remiqora downloads one model at a time per family and answers 409 "... one at a time" while busy: wait and retry."""
+    Remiqora downloads one model at a time per family and answers 409 "... one at a time" while busy: wait and retry.
+    Without a Hugging Face token, gated checkpoints are replaced by their open "fallback_without_token" variant."""
     import urllib.error
     import urllib.request
     for m in json.load(open(lock_path))["models"]:
         path = APP_DOWNLOADS.get(m.get("installer"))
         if not path or not m.get("enabled", True):
             continue
+        package = m["package"] if hf_token or not m.get("fallback_without_token") else m["fallback_without_token"]
         for _ in range(max_busy_tries):
             try:
-                req = urllib.request.Request(base_url + path % m["package"], data=b"", method="POST")
+                req = urllib.request.Request(base_url + path % package, data=b"", method="POST")
                 with urllib.request.urlopen(req, timeout=60) as r:
-                    common.log("weights", "download requested", model=m["id"], status=r.status)
+                    common.log("weights", "download requested", model=m["id"], package=package, status=r.status)
                 break
             except urllib.error.HTTPError as e:
                 detail = e.read()[:300].decode(errors="replace")
